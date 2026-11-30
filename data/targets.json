@@ -1,0 +1,20 @@
+[
+  {
+    "role": "Founder & CEO",
+    "keywords": ["AI", "B2B", "SaaS"],
+    "location": "Bengaluru",
+    "limit": 10
+  },
+  {
+    "role": "Vice President of Sales",
+    "keywords": ["Cloud", "Enterprise"],
+    "location": "Mumbai",
+    "limit": 10
+  },
+  {
+    "profile_urls": [
+      "https://www.linkedin.com/in/satyanadella",
+      "https://www.linkedin.com/in/williamhgates"
+    ]
+  }
+]

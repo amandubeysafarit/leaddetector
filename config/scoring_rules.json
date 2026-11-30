@@ -1,0 +1,139 @@
+{
+  "weights": {
+    "title_match": 45,
+    "company_tier": 25,
+    "location_match": 15,
+    "completeness": 15
+  },
+  "thresholds": {
+    "high_intent": 65,
+    "medium_intent": 40
+  },
+  "intent_keywords": {
+    "high": [
+      "founder",
+      "co-founder",
+      "ceo",
+      "chief executive officer",
+      "cto",
+      "chief technology officer",
+      "vp",
+      "vice president",
+      "head of",
+      "director",
+      "partner",
+      "managing director",
+      "principal",
+      "owner",
+      "web developer",
+      "website developer",
+      "frontend developer",
+      "full stack developer",
+      "wordpress developer",
+      "react developer"
+    ],
+    "medium": [
+      "lead",
+      "senior manager",
+      "manager",
+      "team lead",
+      "architect",
+      "consultant",
+      "specialist",
+      "sr.",
+      "senior"
+    ],
+    "low": [
+      "intern",
+      "associate",
+      "trainee",
+      "junior",
+      "assistant",
+      "student",
+      "entry level"
+    ]
+  },
+  "post_extraction_rules": {
+    "hiring_triggers": [
+      "hiring",
+      "we are hiring",
+      "we're hiring",
+      "looking for",
+      "seeking",
+      "wanted",
+      "open position",
+      "join our team",
+      "urgently need",
+      "job opening",
+      "dm me if interested",
+      "drop your portfolio"
+    ],
+    "vendor_seeking_triggers": [
+      "looking for an agency",
+      "need a vendor",
+      "seeking recommendation",
+      "looking for recommendations",
+      "need an agency",
+      "need a freelancer",
+      "looking for a freelancer",
+      "agency"
+    ],
+    "service_categories": {
+      "Website Development": [
+        "website",
+        "web dev",
+        "web developer",
+        "web development",
+        "wordpress",
+        "shopify",
+        "landing page",
+        "frontend",
+        "fullstack",
+        "full stack",
+        "react",
+        "ecommerce website",
+        "e-commerce website"
+      ],
+      "App Development": [
+        "mobile app",
+        "ios developer",
+        "android developer",
+        "flutter",
+        "react native",
+        "app development"
+      ],
+      "Lead Generation / SDR": [
+        "lead generation",
+        "sdr",
+        "outbound sales",
+        "appointment setter",
+        "cold outreach"
+      ]
+    }
+  },
+  "target_industries_or_domains": [
+    "saas",
+    "software",
+    "technology",
+    "fintech",
+    "ai",
+    "b2b",
+    "cloud",
+    "e-commerce",
+    "agency"
+  ],
+  "priority_locations": [
+    "bangalore",
+    "bengaluru",
+    "mumbai",
+    "delhi",
+    "gurgaon",
+    "hyderabad",
+    "pune",
+    "san francisco",
+    "new york",
+    "london",
+    "singapore",
+    "dubai"
+  ]
+}

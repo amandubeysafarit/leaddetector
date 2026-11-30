@@ -1,0 +1,26 @@
+{
+  "system": {
+    "app_name": "LinkedIn Lead Generation System",
+    "version": "1.0.0",
+    "db_path": "data/leads.db",
+    "export_dir": "exports",
+    "log_level": "INFO"
+  },
+  "rate_limits": {
+    "min_delay_seconds": 2.0,
+    "max_delay_seconds": 5.0,
+    "max_retries": 3,
+    "backoff_factor": 2.0,
+    "batch_size": 25
+  },
+  "search": {
+    "default_limit_per_query": 20,
+    "safe_xray_enabled": true,
+    "user_agent_rotation": true
+  },
+  "enrichment": {
+    "auto_enrich_high_intent": false,
+    "mock_enrichment_enabled": true,
+    "provider": "mock"
+  }
+}

@@ -1,0 +1,9 @@
+# Target Keywords & LinkedIn Profile URLs for Lead Discovery
+# (Aap yahan direct LinkedIn profile links ya search keywords daal sakte hain)
+
+https://www.linkedin.com/in/anish-shrivastava-375103185/
+Laravel Developer
+PHP Developer
+Senior Laravel Engineer
+Full Stack Web Developer
+WordPress Developer

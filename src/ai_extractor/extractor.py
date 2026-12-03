@@ -3,11 +3,8 @@ import os
 import re
 import json
 import logging
-import warnings
-from typing import Dict, Any, Optional
-
-# Suppress deprecation warnings from legacy google.generativeai
-warnings.filterwarnings("ignore", category=FutureWarning)
+from typing import Dict, Any, Optional, List
+import requests
 
 from ..database.models import PostLeadModel
 from ..processing.cleaner import DataCleaner
@@ -18,23 +15,34 @@ EMAIL_REGEX = re.compile(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+")
 PHONE_REGEX = re.compile(r"(?:\+?\d{1,3}[-.\s]?)?\(?\d{2,4}\)?[-.\s]?\d{3,5}[-.\s]?\d{4}")
 
 DEFAULT_RULES_PATH = os.path.join("config", "scoring_rules.json")
+GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+DEFAULT_GEMINI_MODELS = [
+    "gemini-flash-latest",
+    "gemini-2.5-flash",
+    "gemini-flash-lite-latest",
+]
 
 class AIExtractionEngine:
-    def __init__(self, api_key: Optional[str] = None, rules_path: Optional[str] = None):
+    def __init__(self, api_key: Optional[str] = None, rules_path: Optional[str] = None, model_name: Optional[str] = None):
+        if not api_key and not (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")):
+            try:
+                from dotenv import load_dotenv
+                load_dotenv()
+            except ImportError:
+                pass
+
         self.api_key = api_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
         self.rules_path = rules_path or DEFAULT_RULES_PATH
         self.rules = self._load_rules()
-        self.llm_available = False
+        self.session = requests.Session()
 
-        if self.api_key:
-            try:
-                import google.generativeai as genai
-                genai.configure(api_key=self.api_key)
-                self.model = genai.GenerativeModel("gemini-1.5-flash")
-                self.llm_available = True
-                logger.info("Gemini LLM model initialized for AI extraction.")
-            except Exception as e:
-                logger.warning(f"Could not initialize Gemini LLM: {e}. Using smart rule/NLP engine.")
+        preferred = model_name or os.getenv("GEMINI_MODEL") or "gemini-flash-latest"
+        self.models: List[str] = [preferred] + [m for m in DEFAULT_GEMINI_MODELS if m != preferred]
+        self.model_name = preferred
+        self.llm_available = bool(self.api_key)
+
+        if self.llm_available:
+            logger.info(f"Gemini REST API initialized for AI extraction (primary model: {self.model_name}).")
 
     def _load_rules(self) -> Dict[str, Any]:
         """Loads business rules and keywords from external JSON config file."""
@@ -73,8 +81,60 @@ class AIExtractionEngine:
         # Fallback to Smart Rule/NLP Engine
         return self._extract_with_rules(raw_post)
 
+    def _call_gemini_rest(self, prompt: str) -> str:
+        """Calls Gemini v1beta REST API with automatic model fallback on 429/503/404."""
+        headers = {
+            "Content-Type": "application/json",
+            "X-goog-api-key": self.api_key or "",
+        }
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "temperature": 0.1,
+            },
+        }
+
+        last_error = "No models configured"
+        for model_name in self.models:
+            url = f"{GEMINI_API_BASE}/{model_name}:generateContent"
+            try:
+                resp = self.session.post(url, headers=headers, json=payload, timeout=(5, 25))
+            except requests.RequestException as exc:
+                last_error = f"{model_name} network error: {exc}"
+                continue
+
+            if resp.status_code == 200:
+                body = resp.json()
+                candidates = body.get("candidates") or []
+                if not candidates:
+                    last_error = f"{model_name} returned no candidates"
+                    continue
+                parts = (candidates[0].get("content") or {}).get("parts") or []
+                text_chunks = [
+                    p.get("text", "")
+                    for p in parts
+                    if isinstance(p, dict) and not p.get("thought")
+                ]
+                text = "".join(text_chunks).strip()
+                if text:
+                    return text
+                last_error = f"{model_name} returned empty content"
+                continue
+
+            # Retry next model on rate-limit, high-demand, or deprecated/missing model
+            if resp.status_code in (404, 429, 500, 503):
+                last_error = f"{model_name} HTTP {resp.status_code}: {resp.text[:200]}"
+                logger.debug(f"Gemini fallback triggered ({last_error})")
+                continue
+
+            # Non-retryable client error (e.g. 400/401/403 invalid API key)
+            raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:200]}")
+
+        raise RuntimeError(last_error)
+
     def _extract_with_gemini(self, raw_post: Dict[str, Any]) -> PostLeadModel:
-        """Structured AI extraction via LLM."""
+        """Structured AI extraction via Gemini REST API."""
         prompt = f"""
 You are an expert sales intelligence assistant. Analyze this LinkedIn post and extract lead details in JSON format:
 
@@ -96,18 +156,20 @@ Return ONLY valid JSON matching this schema:
   "intent_reason": "Explanation why this is High/Medium/Low"
 }}
 """
-        response = self.model.generate_content(prompt)
-        content = response.text.strip()
-        # Clean markdown fences
+        content = self._call_gemini_rest(prompt)
+        # Clean markdown fences if returned
         if content.startswith("```json"):
             content = content[7:]
         if content.startswith("```"):
             content = content[3:]
         if content.endswith("```"):
             content = content[:-3]
-        
+
         data = json.loads(content.strip())
-        intent = data.get("intent_level", "Low").capitalize()
+        if isinstance(data, list) and data:
+            data = data[0]
+
+        intent = str(data.get("intent_level", "Low")).capitalize()
         if intent not in ["High", "Medium", "Low"]:
             intent = "Low"
 

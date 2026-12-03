@@ -5,6 +5,7 @@ import os
 import gc
 from pathlib import Path
 
+from unittest.mock import MagicMock
 from src.database.db import Database
 from src.database.models import LeadModel, LeadStatus, IntentCategory
 from src.database.repository import LeadRepository
@@ -14,6 +15,7 @@ from src.processing.scorer import LeadScorer
 from src.enrichment.email_verifier import EmailVerifier
 from src.enrichment.mock_provider import MockEnrichmentProvider
 from src.exporter.file_export import LeadExporter
+from src.ai_extractor.extractor import AIExtractionEngine
 
 class TestLeadSystem(unittest.TestCase):
     def setUp(self):
@@ -150,6 +152,75 @@ class TestLeadSystem(unittest.TestCase):
             paths = exporter.export_leads(sample_leads, target_date="2026-11-28")
             self.assertTrue(os.path.exists(paths["all_csv"]))
             self.assertTrue(paths["all_csv"].endswith("leads.csv"))
+
+    def test_gemini_rest_extractor_with_fallback(self):
+        engine = AIExtractionEngine(api_key="test-key")
+        resp_503 = MagicMock(status_code=503, text="high demand")
+        resp_200 = MagicMock(status_code=200)
+        resp_200.json.return_value = {
+            "candidates": [{
+                "content": {
+                    "parts": [
+                        {"text": "internal reasoning", "thought": True},
+                        {"text": '{"requirement_summary": "Need React dev", "role_or_need_type": "Hiring: React Developer", "person_name": "Asha", "company_name": "WebCo", "email_if_present": "asha@webco.com", "phone_if_present": null, "intent_level": "High", "intent_reason": "Direct hiring post"}'}
+                    ]
+                }
+            }]
+        }
+        engine.session.post = MagicMock(side_effect=[resp_503, resp_200])
+
+        res = engine.extract_and_filter({
+            "author_name": "Asha",
+            "author_headline": "Founder at WebCo",
+            "company_name": "WebCo",
+            "post_text": "Hiring React developer",
+            "post_url": "https://www.linkedin.com/feed/update/123"
+        })
+        self.assertEqual(res.intent_level, "High")
+        self.assertEqual(res.role_or_need_type, "Hiring: React Developer")
+        self.assertEqual(res.email_if_present, "asha@webco.com")
+        self.assertEqual(engine.session.post.call_count, 2)
+
+    def test_web_app_endpoints(self):
+        import web_app
+
+        original_db = web_app.DB_PATH
+        web_app.DB_PATH = str(self.db_path)
+        try:
+            html_resp = web_app.serve_dashboard()
+            self.assertEqual(html_resp.status_code, 200)
+            self.assertIn(b"LinkedIn Lead Generation System", html_resp.body)
+
+            health = web_app.health_check()
+            self.assertEqual(health["status"], "ok")
+
+            queries = web_app.get_queries()
+            self.assertIn("content", queries)
+
+            status = web_app.get_status()
+            self.assertIn("job", status)
+            self.assertIn("stats", status)
+
+            leads = web_app.list_leads()
+            self.assertEqual(leads["count"], 0)
+
+            csv_resp = web_app.export_csv()
+            self.assertEqual(csv_resp.status_code, 200)
+            self.assertIn("text/csv", csv_resp.media_type)
+        finally:
+            web_app.DB_PATH = original_db
+
+    def test_xray_searcher_bing_and_ddg_decode(self):
+        import base64
+        from src.discovery.xray_searcher import XRaySearcher
+
+        searcher = XRaySearcher(min_delay=0.0, max_delay=0.0)
+        encoded = base64.b64encode(b"https://www.linkedin.com/in/rahul-php-dev/").decode().rstrip("=")
+        bing_href = f"https://www.bing.com/ck/a?!&&p=123&u=a1{encoded}&ntb=1"
+        self.assertEqual(searcher._extract_real_linkedin_url(bing_href), "https://www.linkedin.com/in/rahul-php-dev/")
+
+        ddg_href = "https://duckduckgo.com/l/?uddg=https%3A%2F%2Fin.linkedin.com%2Fin%2Faman-verma-laravel&rut=abc"
+        self.assertEqual(searcher._extract_real_linkedin_url(ddg_href), "https://www.linkedin.com/in/aman-verma-laravel/")
 
 if __name__ == "__main__":
     unittest.main()

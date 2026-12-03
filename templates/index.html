@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinkedIn Lead Generation System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-xl font-bold shadow-lg shadow-indigo-600/30">
+          🚀
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">LinkedIn Lead Generation System</h1>
+          <p class="text-xs text-slate-400">Keywords / URLs daalein, option tick karein, aur AI Leads turant CSV mein paayein</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="aiBadge" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+          Checking AI...
+        </span>
+        <a id="exportHighBtn" href="/api/export/csv?intent=HIGH" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition flex items-center gap-1.5">
+          💾 Export High-Intent CSV
+        </a>
+        <a id="exportAllBtn" href="/api/export/csv" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition">
+          📥 Export All CSV
+        </a>
+        <button onclick="clearDatabase()" id="clearBtn" class="px-3 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900 text-rose-200 text-xs font-semibold border border-rose-800/70 transition">
+          🗑️ Clear DB
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Warning Banner if opened via file:// instead of server -->
+    <div id="fileProtocolWarning" class="hidden rounded-xl border border-amber-500/60 bg-amber-950/70 px-4 py-3 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <strong>⚠️ Direct File Mode (<code>file://</code>):</strong> Aapne <code>index.html</code> ko folder se double-click kiya hai. Is dashboard ko chalane ke liye pehle <strong><code>start_web.bat</code></strong> chalayein aur browser mein <a href="http://127.0.0.1:8000" class="underline font-semibold text-white">http://127.0.0.1:8000</a> kholein.
+      </div>
+    </div>
+
+    <!-- Stats Row (Option [3] Live View) -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="text-xs text-slate-400 uppercase tracking-wider">Total Saved Leads</div>
+        <div id="statTotal" class="text-2xl font-bold text-white mt-1">0</div>
+        <div id="statBreakdown" class="text-xs text-slate-400 mt-1">0 Profiles · 0 Posts</div>
+      </div>
+      <div class="bg-slate-900 border border-emerald-900/60 rounded-xl p-4">
+        <div class="text-xs text-emerald-400 uppercase tracking-wider">🔥 High Intent</div>
+        <div id="statHigh" class="text-2xl font-bold text-emerald-400 mt-1">0</div>
+        <div class="text-xs text-slate-400 mt-1">Outreach / Sales Ready</div>
+      </div>
+      <div class="bg-slate-900 border border-amber-900/50 rounded-xl p-4">
+        <div class="text-xs text-amber-400 uppercase tracking-wider">🔹 Medium Intent</div>
+        <div id="statMedium" class="text-2xl font-bold text-amber-400 mt-1">0</div>
+        <div class="text-xs text-slate-400 mt-1">Qualified Prospects</div>
+      </div>
+      <div class="bg-slate-900 border border-indigo-900/50 rounded-xl p-4">
+        <div class="text-xs text-indigo-400 uppercase tracking-wider">📧 Enriched Contacts</div>
+        <div id="statEnriched" class="text-2xl font-bold text-indigo-400 mt-1">0</div>
+        <div class="text-xs text-slate-400 mt-1">Email / Phone Found</div>
+      </div>
+    </section>
+
+    <!-- Main Grid: Controls + Results -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Left Control Panel -->
+      <section class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-5">
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="queriesInput" class="text-sm font-semibold text-white">
+              📋 Keywords / LinkedIn URLs <span class="text-xs font-normal text-slate-400">(queries.txt)</span>
+            </label>
+            <button onclick="saveQueriesOnly()" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium">
+              Save list
+            </button>
+          </div>
+          <textarea
+            id="queriesInput"
+            rows="6"
+            placeholder="Laravel Developer&#10;PHP Developer&#10;https://www.linkedin.com/in/username/"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 p-3 text-sm text-slate-100 placeholder-slate-500 font-mono"
+          ></textarea>
+          <p class="text-[11px] text-slate-400 mt-1">
+            Har line mein ek keyword ya direct LinkedIn profile link daalein.
+          </p>
+        </div>
+
+        <!-- Checkboxes matching CLI Options [1] and [2] -->
+        <div class="space-y-2.5">
+          <div class="text-sm font-semibold text-white">⚙️ Run Options (Tick karein):</div>
+
+          <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 cursor-pointer">
+            <input type="checkbox" id="optProfiles" checked class="mt-1 w-4 h-4 rounded accent-indigo-500" />
+            <div>
+              <div class="text-sm font-medium text-white">[1] 🎯 Search Leads & Profiles</div>
+              <div class="text-xs text-slate-400">Keywords ya direct LinkedIn URLs se profiles score aur enrich karein</div>
+            </div>
+          </label>
+
+          <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 cursor-pointer">
+            <input type="checkbox" id="optPosts" class="mt-1 w-4 h-4 rounded accent-indigo-500" />
+            <div>
+              <div class="text-sm font-medium text-white">[2] 🤖 Search Hiring & Need Posts</div>
+              <div class="text-xs text-slate-400">Hiring/client posts dhoondh kar Gemini AI se requirement & contact nikaalein</div>
+            </div>
+          </label>
+        </div>
+
+        <!-- Optional Direct Post Text Paste (Great for Cloud/Render) -->
+        <div>
+          <label for="rawPostInput" class="block text-xs font-semibold text-slate-300 mb-1.5">
+            📝 Direct Post Text Analyzer <span class="text-slate-500 font-normal">(Optional - LinkedIn post paste karein)</span>
+          </label>
+          <textarea
+            id="rawPostInput"
+            rows="3"
+            placeholder="LinkedIn feed se koi hiring/requirement post copy karke yahan paste karein... (multiple posts ke liye --- lagayein)"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 p-2.5 text-xs text-slate-100 placeholder-slate-500"
+          ></textarea>
+        </div>
+
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <label for="limitSelect" class="text-xs text-slate-400">Max per query:</label>
+            <select id="limitSelect" class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200">
+              <option value="5">5</option>
+              <option value="10" selected>10</option>
+              <option value="20">20</option>
+              <option value="50">50</option>
+            </select>
+          </div>
+
+          <button
+            id="runBtn"
+            onclick="startRun()"
+            class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 transition"
+          >
+            🚀 Submit & Run
+          </button>
+        </div>
+
+        <!-- Live Execution Status & Logs -->
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-300">Live Status</span>
+            <span id="runStatePill" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">Idle</span>
+          </div>
+          <div id="progressText" class="text-xs text-indigo-300">Ready to run.</div>
+          <div id="logBox" class="max-h-36 overflow-y-auto text-[11px] font-mono text-slate-400 space-y-1 border-t border-slate-800 pt-2">
+            <div>Waiting for execution...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Leads Table -->
+      <section class="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white">📊 Discovered Leads & Extracted Needs</h2>
+            <p id="tableCountLabel" class="text-xs text-slate-400">Showing 0 leads</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              id="searchBox"
+              type="text"
+              oninput="renderFilteredTable()"
+              placeholder="Search name, company, role..."
+              class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:border-indigo-500 outline-none"
+            />
+            <select id="intentFilter" onchange="renderFilteredTable()" class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200">
+              <option value="ALL">All Intents</option>
+              <option value="HIGH">🔥 High Intent</option>
+              <option value="MEDIUM">🔹 Medium Intent</option>
+              <option value="LOW">⚪ Low Intent</option>
+            </select>
+            <select id="typeFilter" onchange="renderFilteredTable()" class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200">
+              <option value="ALL">All Types</option>
+              <option value="Profile">Profile Leads</option>
+              <option value="Post">Post Leads</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-800">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-950 text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
+                <th class="py-3 px-3">Lead / Company</th>
+                <th class="py-3 px-3">Role / Need & Summary</th>
+                <th class="py-3 px-3">Intent</th>
+                <th class="py-3 px-3">Contact</th>
+                <th class="py-3 px-3 text-right">Link</th>
+              </tr>
+            </thead>
+            <tbody id="leadsTbody" class="divide-y divide-slate-800/70 text-xs">
+              <tr>
+                <td colspan="5" class="py-10 text-center text-slate-500">
+                  Abhi koi lead nahi hai. Left panel se keywords daal kar "Submit & Run" dabayein.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const API_BASE = window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
+    let allLeads = [];
+    let pollTimer = null;
+
+    if (window.location.protocol === "file:") {
+      document.getElementById("fileProtocolWarning").classList.remove("hidden");
+      document.getElementById("exportHighBtn").href = `${API_BASE}/api/export/csv?intent=HIGH`;
+      document.getElementById("exportAllBtn").href = `${API_BASE}/api/export/csv`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function safeUrl(url) {
+      if (!url) return "";
+      if (url.startsWith("https://") || url.startsWith("http://")) return url;
+      return "";
+    }
+
+    async function loadInitialData() {
+      try {
+        const [healthRes, queriesRes] = await Promise.all([
+          fetch(`${API_BASE}/health`),
+          fetch(`${API_BASE}/api/queries`)
+        ]);
+        if (healthRes.ok) {
+          const h = await healthRes.json();
+          const badge = document.getElementById("aiBadge");
+          if (h.gemini_configured) {
+            badge.textContent = "✨ Gemini AI Active";
+            badge.className = "text-xs px-2.5 py-1 rounded-full bg-emerald-950/70 text-emerald-300 border border-emerald-800";
+          } else {
+            badge.textContent = "⚙️ Rule/NLP Engine (No API Key)";
+            badge.className = "text-xs px-2.5 py-1 rounded-full bg-amber-950/70 text-amber-300 border border-amber-800";
+          }
+        }
+        if (queriesRes.ok) {
+          const q = await queriesRes.json();
+          document.getElementById("queriesInput").value = q.content || "";
+        }
+      } catch (e) {
+        console.error(e);
+        const badge = document.getElementById("aiBadge");
+        badge.textContent = "⚠️ Server Offline (Run start_web.bat)";
+        badge.className = "text-xs px-2.5 py-1 rounded-full bg-rose-950/80 text-rose-300 border border-rose-800";
+      }
+      await refreshStatusAndLeads();
+    }
+
+    async function saveQueriesOnly() {
+      const content = document.getElementById("queriesInput").value;
+      const res = await fetch(`${API_BASE}/api/queries`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content })
+      });
+      if (res.ok) {
+        document.getElementById("progressText").textContent = "✅ Keywords saved to data/queries.txt!";
+      }
+    }
+
+    async function startRun() {
+      const queries_text = document.getElementById("queriesInput").value;
+      const run_profiles = document.getElementById("optProfiles").checked;
+      const run_posts = document.getElementById("optPosts").checked;
+      const raw_post_text = document.getElementById("rawPostInput").value;
+      const limit = parseInt(document.getElementById("limitSelect").value, 10) || 10;
+
+      if (!run_profiles && !run_posts && !raw_post_text.trim()) {
+        alert("Kripya kam se kam ek option tick karein ya post text paste karein.");
+        return;
+      }
+
+      const btn = document.getElementById("runBtn");
+      btn.disabled = true;
+      btn.textContent = "⏳ Running...";
+
+      try {
+        const res = await fetch(`${API_BASE}/api/run`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            queries_text,
+            run_profiles,
+            run_posts,
+            raw_post_text,
+            limit,
+            save_queries: true
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.detail || "Run start karne mein error aaya.");
+          btn.disabled = false;
+          btn.textContent = "🚀 Submit & Run";
+          return;
+        }
+        startPolling();
+      } catch (e) {
+        alert("Server se connect nahi ho paya! Kripya pehle 'start_web.bat' chalayein aur http://127.0.0.1:8000 open karein.\n\nError: " + e.message);
+        btn.disabled = false;
+        btn.textContent = "🚀 Submit & Run";
+      }
+    }
+
+    function startPolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      refreshStatusAndLeads();
+      pollTimer = setInterval(refreshStatusAndLeads, 1500);
+    }
+
+    async function refreshStatusAndLeads() {
+      try {
+        const [statusRes, leadsRes] = await Promise.all([
+          fetch(`${API_BASE}/api/status`),
+          fetch(`${API_BASE}/api/leads`)
+        ]);
+
+        if (statusRes.ok) {
+          const s = await statusRes.json();
+          updateStatsUI(s.stats);
+          updateJobUI(s.job);
+        }
+
+        if (leadsRes.ok) {
+          const l = await leadsRes.json();
+          allLeads = l.leads || [];
+          renderFilteredTable();
+        }
+      } catch (e) {
+        console.error("Refresh failed:", e);
+      }
+    }
+
+    function updateStatsUI(stats) {
+      if (!stats) return;
+      const profTotal = stats.total_leads || 0;
+      const postTotal = stats.total_post_leads || 0;
+      const postIntents = stats.post_intent_breakdown || {};
+
+      const highTotal = (stats.high_intent || 0) + (postIntents.High || 0) + (postIntents.HIGH || 0);
+      const medTotal = (stats.medium_intent || 0) + (postIntents.Medium || 0) + (postIntents.MEDIUM || 0);
+
+      document.getElementById("statTotal").textContent = profTotal + postTotal;
+      document.getElementById("statBreakdown").textContent = `${profTotal} Profiles · ${postTotal} Posts`;
+      document.getElementById("statHigh").textContent = highTotal;
+      document.getElementById("statMedium").textContent = medTotal;
+      document.getElementById("statEnriched").textContent = stats.enriched_contacts || 0;
+    }
+
+    function updateJobUI(job) {
+      if (!job) return;
+      const btn = document.getElementById("runBtn");
+      const pill = document.getElementById("runStatePill");
+      const prog = document.getElementById("progressText");
+      const logBox = document.getElementById("logBox");
+
+      prog.textContent = job.error ? `Error: ${job.error}` : (job.progress || "Idle");
+
+      if (job.logs && job.logs.length > 0) {
+        logBox.innerHTML = job.logs.map(l => `<div>${escapeHtml(l)}</div>`).join("");
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+
+      if (job.running) {
+        btn.disabled = true;
+        btn.textContent = "⏳ Running...";
+        pill.textContent = "Running";
+        pill.className = "text-[11px] px-2 py-0.5 rounded-full bg-indigo-900 text-indigo-200 animate-pulse";
+      } else {
+        btn.disabled = false;
+        btn.textContent = "🚀 Submit & Run";
+        if (job.error) {
+          pill.textContent = "Failed";
+          pill.className = "text-[11px] px-2 py-0.5 rounded-full bg-rose-900 text-rose-200";
+        } else if (job.finished_at) {
+          pill.textContent = "Completed";
+          pill.className = "text-[11px] px-2 py-0.5 rounded-full bg-emerald-900 text-emerald-200";
+        } else {
+          pill.textContent = "Idle";
+          pill.className = "text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300";
+        }
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }
+    }
+
+    function renderFilteredTable() {
+      const q = document.getElementById("searchBox").value.trim().toLowerCase();
+      const intentVal = document.getElementById("intentFilter").value;
+      const typeVal = document.getElementById("typeFilter").value;
+
+      const filtered = allLeads.filter(item => {
+        if (intentVal !== "ALL" && item.intent_level !== intentVal) return false;
+        if (typeVal !== "ALL" && !item.type.toLowerCase().includes(typeVal.toLowerCase())) return false;
+        if (q) {
+          const hay = `${item.name} ${item.company} ${item.role_or_need} ${item.requirement_summary} ${item.email}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById("tableCountLabel").textContent = `Showing ${filtered.length} of ${allLeads.length} leads`;
+      const tbody = document.getElementById("leadsTbody");
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-10 text-center text-slate-500">
+              Koi matching lead nahi mila. Filter badlein ya naya search run karein.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => {
+        let badgeCls = "bg-slate-800 text-slate-300 border-slate-700";
+        let icon = "⚪";
+        if (item.intent_level === "HIGH") {
+          badgeCls = "bg-emerald-950 text-emerald-300 border-emerald-800";
+          icon = "🔥";
+        } else if (item.intent_level === "MEDIUM") {
+          badgeCls = "bg-amber-950 text-amber-300 border-amber-800";
+          icon = "🔹";
+        }
+
+        const link = safeUrl(item.url);
+        const typeCls = item.type.includes("Post")
+          ? "bg-purple-950/60 text-purple-300 border-purple-800/60"
+          : "bg-sky-950/60 text-sky-300 border-sky-800/60";
+
+        return `
+          <tr class="hover:bg-slate-800/40 transition align-top">
+            <td class="py-3 px-3">
+              <div class="font-semibold text-white">${escapeHtml(item.name)}</div>
+              <div class="text-slate-400 mt-0.5">${escapeHtml(item.company)}</div>
+              <span class="inline-block mt-1.5 text-[10px] px-2 py-0.5 rounded border ${typeCls}">
+                ${escapeHtml(item.type)}
+              </span>
+            </td>
+            <td class="py-3 px-3 max-w-md">
+              <div class="font-medium text-indigo-300">${escapeHtml(item.role_or_need)}</div>
+              <div class="text-slate-400 mt-0.5 line-clamp-3">${escapeHtml(item.requirement_summary)}</div>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${badgeCls}">
+                ${icon} ${escapeHtml(item.intent_level)}
+              </span>
+            </td>
+            <td class="py-3 px-3">
+              ${item.email ? `<div class="text-emerald-300">${escapeHtml(item.email)}</div>` : `<div class="text-slate-600">—</div>`}
+              ${item.phone ? `<div class="text-slate-400 mt-0.5">${escapeHtml(item.phone)}</div>` : ""}
+            </td>
+            <td class="py-3 px-3 text-right whitespace-nowrap">
+              ${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" class="inline-block px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-indigo-600 text-slate-200 hover:text-white text-[11px] font-medium transition">Open ↗</a>` : `<span class="text-slate-600">—</span>`}
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    async function clearDatabase() {
+      if (!confirm("Kya aap sach mein database ke saare leads aur CSV clear karna chahte hain?")) return;
+      const res = await fetch(`${API_BASE}/api/clear`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.detail || "Clear karne mein error aaya.");
+        return;
+      }
+      await refreshStatusAndLeads();
+    }
+
+    loadInitialData();
+  </script>
+</body>
+</html>

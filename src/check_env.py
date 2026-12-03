@@ -16,7 +16,9 @@ PACKAGE_MODULE_MAP = {
     "pandas": "pandas",
     "tqdm": "tqdm",
     "colorama": "colorama",
-    "lxml": "lxml"
+    "lxml": "lxml",
+    "fastapi": "fastapi",
+    "uvicorn": "uvicorn"
 }
 
 def clean_pkg_spec(line: str) -> tuple[str, str]:
